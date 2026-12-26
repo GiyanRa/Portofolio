@@ -816,9 +816,160 @@ function SpotlightPhoto({ src, alt, className, style, radius: propRadius = 55 }:
   )
 }
 
+// ─── Badge (kartu ID bertali) ──────────────────────────
+function BadgeStrap() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 190 180" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full overflow-visible">
+      <defs>
+        <linearGradient id="hero-badge-strap" x1="0" y1="0" x2="1" y2="1">
+          <stop stopColor="#303713" /><stop offset=".28" stopColor="#758436" /><stop offset=".65" stopColor="#dae76b" /><stop offset="1" stopColor="#8b9b31" />
+        </linearGradient>
+        <mask id="hero-badge-strap-fade"><rect width="190" height="180" fill="url(#hero-badge-strap-opacity)" /></mask>
+        <linearGradient id="hero-badge-strap-opacity" x2="0" y2="1"><stop stopColor="black" /><stop offset=".38" stopColor="white" /></linearGradient>
+      </defs>
+      <g mask="url(#hero-badge-strap-fade)" fill="none" strokeLinecap="round">
+        <path d="M26 -8C40 45 59 100 94 171C122 122 149 53 165 -8" stroke="#050607" strokeWidth="25" />
+        <path d="M26 -8C40 45 59 100 94 171C122 122 149 53 165 -8" stroke="url(#hero-badge-strap)" strokeWidth="19" />
+        <path d="M26 -8C40 45 59 100 94 171C122 122 149 53 165 -8" stroke="#f3ffbd" strokeOpacity=".66" strokeWidth="1.5" strokeDasharray="2 4" />
+      </g>
+    </svg>
+  )
+}
+
+function HeroIdCard({ hero }: { hero: React.RefObject<HTMLElement | null> }) {
+  const stage = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const surface = hero.current
+    const assembly = stage.current
+    if (!surface || !assembly) return
+
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const axes = [
+      { position: 0, velocity: 0, target: 0 },
+      { position: 0, velocity: 0, target: 0 },
+    ]
+    let frame: number | null = null
+    let lastTime = 0
+
+    const render = () => {
+      const [x, y] = axes.map(axis => axis.position)
+      assembly.style.setProperty('--badge-sway', `${-x * 9}deg`)
+      assembly.style.setProperty('--badge-rise', `${y * 7}px`)
+      assembly.style.setProperty('--badge-x', `${4 - y * 15}deg`)
+      assembly.style.setProperty('--badge-y', `${-12 + x * 23}deg`)
+    }
+    const step = (time: number) => {
+      frame = null
+      const elapsed = Math.min(0.032, (time - lastTime) / 1000)
+      lastTime = time
+      let moving = false
+      for (const axis of axes) {
+        for (let substep = 0; substep < 2; substep++) {
+          axis.velocity += ((axis.target - axis.position) * 155 - axis.velocity * 14) * (elapsed / 2)
+          axis.position += axis.velocity * (elapsed / 2)
+        }
+        if (Math.abs(axis.target - axis.position) > 0.001 || Math.abs(axis.velocity) > 0.005) {
+          moving = true
+        } else {
+          axis.position = axis.target
+          axis.velocity = 0
+        }
+      }
+      render()
+      if (moving) frame = requestAnimationFrame(step)
+    }
+    const start = () => {
+      if (reduced.matches || frame !== null) return
+      lastTime = performance.now()
+      frame = requestAnimationFrame(step)
+    }
+    const follow = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse' || reduced.matches) return
+      const { left, top, width, height } = surface.getBoundingClientRect()
+      if (!width || !height) return
+      axes[0].target = Math.max(-1, Math.min(1, (event.clientX - left) / width * 2 - 1))
+      axes[1].target = Math.max(-1, Math.min(1, (event.clientY - top) / height * 2 - 1))
+      start()
+    }
+    const rest = () => {
+      for (const axis of axes) axis.target = 0
+      start()
+    }
+    const clear = () => {
+      if (frame !== null) cancelAnimationFrame(frame)
+      frame = null
+      for (const axis of axes) axis.position = axis.velocity = axis.target = 0
+      for (const property of ['--badge-sway', '--badge-rise', '--badge-x', '--badge-y']) {
+        assembly.style.removeProperty(property)
+      }
+    }
+
+    surface.addEventListener('pointermove', follow, { passive: true })
+    surface.addEventListener('pointerleave', rest)
+    surface.addEventListener('pointercancel', rest)
+    window.addEventListener('blur', rest)
+    reduced.addEventListener('change', clear)
+    return () => {
+      clear()
+      surface.removeEventListener('pointermove', follow)
+      surface.removeEventListener('pointerleave', rest)
+      surface.removeEventListener('pointercancel', rest)
+      window.removeEventListener('blur', rest)
+      reduced.removeEventListener('change', clear)
+    }
+  }, [hero])
+
+  return (
+    <div className="relative flex h-full min-h-[26.25rem] w-[min(92vw,25rem)] flex-col items-center [perspective:850px]">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,#efff4f22,transparent_65%)]" />
+      <div
+        ref={stage}
+        className="flex w-full flex-1 origin-top flex-col items-center pb-[4.25rem] [transform-style:preserve-3d] motion-safe:[transform:translateY(var(--badge-rise,0px))_rotateZ(var(--badge-sway,0deg))]"
+      >
+        {/* Tali */}
+        <div className="relative -mb-1 min-h-[5.75rem] w-[9.5rem] flex-1 sm:w-[10.75rem]">
+          <BadgeStrap />
+        </div>
+
+        {/* Kartu */}
+        <div className="relative w-[min(72vw,15rem)] origin-[50%_0%] [transform-style:preserve-3d] [transform:rotateX(4deg)_rotateY(-12deg)_rotateZ(-6deg)] motion-safe:[transform:rotateX(var(--badge-x,4deg))_rotateY(var(--badge-y,-12deg))_rotateZ(-6deg)]">
+          <span aria-hidden="true" className="absolute inset-0 -translate-x-1 translate-y-1 rounded-2xl border border-[#697347] bg-[#3a442b] shadow-[0_22px_45px_#000a] [transform:translateZ(-7px)]" />
+          <figure className="relative flex flex-col rounded-2xl border border-[#849070] bg-gradient-to-br from-[#303b38] via-[#181f29] to-[#10161e] px-3.5 pt-6 pb-3.5 shadow-[inset_0_0_0_3px_#ffffff0b,0_0_36px_#c9e6401c]">
+            <span aria-hidden="true" className="absolute top-2 left-1/2 h-2 w-10 -translate-x-1/2 rounded-full border border-white/25 bg-[#0d1117]" />
+            <span aria-hidden="true" className="absolute -top-5 left-1/2 h-8 w-3.5 -translate-x-1/2 rounded-full border-2 border-[#c7cebd] bg-gradient-to-r from-[#5c6658] via-[#e6ecd7] to-[#626c61] shadow-md" />
+
+            <div className="relative rounded-t-md bg-[#EFFF4F] px-2.5 py-1.5 font-mono text-sm font-bold tracking-wider text-[#0d1117] uppercase">
+              Portfolio ID
+            </div>
+
+            <div className="relative h-[8.75rem] overflow-hidden rounded-b-md border-x border-b border-white/20 bg-[radial-gradient(ellipse_at_top,#646e61,#292f35_76%)] sm:h-[9.75rem]">
+              <img
+                src={profilePhoto}
+                alt="Giyan Radhietya Akmal"
+                decoding="async"
+                className="h-full w-full object-cover object-[50%_27%] grayscale"
+              />
+              <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/15 via-transparent to-transparent" />
+            </div>
+
+            <figcaption className="relative mt-2.5 border-b border-[#EFFF4F]/30 pb-2">
+              <p className="text-lg leading-tight font-bold text-white">Giyan Radhietya Akmal</p>
+              <p className="mt-1 font-mono text-sm text-[#EFFF4F]">Full Stack Developer</p>
+            </figcaption>
+
+            <div aria-hidden="true" className="mt-2.5 h-2.5 w-20 bg-[repeating-linear-gradient(90deg,#aeb4bf_0_1px,transparent_1px_3px,#aeb4bf_3px_5px,transparent_5px_8px)] opacity-70" />
+          </figure>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // ─── Hero ──────────────────────────
 function Hero() {
   const [emailCopied, setEmailCopied] = useState(false)
+  const heroRef = useRef<HTMLElement>(null)   // <-- tambah ini
 
   const handleEmailAction = (e: React.MouseEvent) => {
     e.preventDefault()
@@ -863,6 +1014,7 @@ function Hero() {
 
   return (
     <section
+      ref={heroRef}
       id="hero"
       className="relative min-h-[100svh] lg:min-h-0 lg:h-[100svh] lg:max-h-[960px] 2xl:max-h-[1100px] flex items-center bg-[#0d1117] overflow-hidden"
     >
@@ -873,33 +1025,23 @@ function Hero() {
       <div className="absolute inset-0 z-0 bg-gradient-to-r from-[#0d1117]/70 via-transparent to-[#0d1117]/70 pointer-events-none" />
 
       {/* ── Center photo & Behind-Head Name ── */}
+      {/* ── Center: nama + kartu ID ── */}
       <div className="absolute inset-0 z-10 flex items-end justify-center pointer-events-none">
         <motion.div
-          className="relative h-[56svh] sm:h-[70svh] md:h-[82svh] max-h-[620px] 2xl:max-h-[720px] aspect-[427/585] max-w-[88vw] flex items-end justify-center pointer-events-auto"
+          className="relative h-[72svh] sm:h-[78svh] md:h-[82svh] max-h-[640px] 2xl:max-h-[740px] w-full max-w-[25rem] flex items-end justify-center pointer-events-auto"
           initial={{ opacity: 0, y: 40 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1], delay: 0.3 }}
         >
-          {/* ── GIYAN RADH Name: Positioned directly behind head, hair overlapping bottom of letters ── */}
+          {/* Nama GIYAN RADH di belakang tali/kartu */}
           <div className="absolute -top-[3%] sm:-top-[2%] md:top-[0%] lg:top-[1%] left-1/2 -translate-x-1/2 z-[5] pointer-events-none select-none flex justify-center items-center w-max">
             <GiyanText />
           </div>
 
-          {/* Subtle soft glow behind photo */}
-          <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[260px] sm:w-[340px] h-[340px] sm:h-[500px] bg-gradient-to-t from-white/5 via-transparent to-transparent blur-3xl pointer-events-none" />
-
-          {/* Spotlight Photo (z-10, hair sits in front of the letters) */}
+          {/* Kartu ID */}
           <div className="relative z-10 h-full w-full flex items-end justify-center">
-            <SpotlightPhoto
-              src={profilePhoto}
-              alt="Giyan Radhietya"
-              className="hero-profile-photo"
-              style={{ maxHeight: '100%' }}
-            />
+            <HeroIdCard hero={heroRef} />
           </div>
-
-          {/* Bottom fade */}
-          <div className="absolute bottom-0 left-0 right-0 h-28 sm:h-32 bg-gradient-to-t from-[#0d1117] to-transparent z-20 pointer-events-none" />
         </motion.div>
       </div>
 
@@ -2157,3 +2299,4 @@ export default function App() {
     </div>
   )
 }
+

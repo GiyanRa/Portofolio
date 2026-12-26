@@ -15,7 +15,9 @@
 }
 
 /* ── Global resets & Prevent Mobile Horizontal Overflow ── */
-*, *::before, *::after {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
@@ -410,10 +412,14 @@ body::after {
   width: clamp(1.2rem, 3.8vw, 3.8rem);
 }
 
-/* ── GIYAN — Wipe Disappear & Reappear Loop Container ── */
-.giyan-wipe-container {
-  position: relative;
-  display: inline-block;
+/* GIYAN tetap tampil (tanpa loop hilang-muncul) */
+.giyan-wipe-wrapper {
+  animation: none !important;
+  mask-image: none !important;
+  -webkit-mask-image: none !important;
+  mask-size: auto !important;
+  -webkit-mask-size: auto !important;
+  will-change: auto !important;
 }
 
 .giyan-wipe-wrapper {
